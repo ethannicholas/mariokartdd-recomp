@@ -178,8 +178,11 @@ suspension_hp_s 0.25 #  how long the springs take to count as at rest again
 idle_rpm 900        # the engine at a standstill
 max_rpm 8000        #   and flat out
 top_kmh 130         #   at this speed
+speed_gain 1        # the speed sent; SimRacingStudio's wind fans run from it, and are at
+                    #   full from 40 km/h at 1, so 0.3 spreads them over a kart's speeds
 surge_gain 1        # forward acceleration
-sway_gain 1         # sideways acceleration
+sway_gain 1         # sideways acceleration; it also sets which wind fan blows harder in a
+                    #   turn: -1 makes it the side Assetto Corsa's wind does
 heave_gain 1        # acceleration along the kart's up
 fade_s 1            # seconds to ease in and out of rest
 max_angle 25        # the most pitch, roll or yaw sent, in degrees
