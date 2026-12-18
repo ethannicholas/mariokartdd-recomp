@@ -156,9 +156,11 @@ one starts or you resume. Pitch and roll are your kart's against the horizontal;
 and heave are its accelerations. Karts corner at several g at the game's own scale, so those
 are scaled down before they are sent.
 
-The platform does not yaw with every turn. Its yaw is the angle between where the kart is
-facing and where it is going: a few degrees on the road, far more in a power slide or when
-it spins out. The road's texture is the
+The yaw sent is the kart's true heading, for a rig that turns all the way round. On
+SimRacingStudio's default profile, whose yaw effect is off, a platform yaws from the
+kart's sideways slide instead (traction loss): it swings in a power slide and whips through
+a spin-out, and holds still through an ordinary turn. A mushroom rears the kart up for as
+long as it lasts, and being thrown in a crash tumbles the platform. The road's texture is the
 kart's own suspension riding over it, so the grass, the rumble strips and the landings feel
 like what they are; the engine is sent for a shaker's engine effect, rising with your speed.
 
@@ -168,6 +170,11 @@ run the game from (all optional):
 ```
 accel_scale 0.3     # what the kart's accelerations are multiplied by before anything else
 pitch_gain 2        # multiply each channel; a negative value inverts it
+boost_pitch 8       # degrees nose up through a boost (a mushroom, a dash pad, the start)
+boost_fade_s 0.3    #   and how long it takes to settle after one
+tumble_pitch 25     # degrees of pitch swing while the kart is thrown in a crash
+tumble_roll 15      #   and of roll
+tumble_hz 1.2       #   and how many swings a second
 roll_gain 1
 yaw_gain 1
 texture_gain 1      # the road texture, from the kart's suspension
@@ -178,12 +185,14 @@ suspension_hp_s 0.25 #  how long the springs take to count as at rest again
 idle_rpm 900        # the engine at a standstill
 max_rpm 8000        #   and flat out
 top_kmh 130         #   at this speed
-speed_gain 1        # the speed sent; SimRacingStudio's wind fans run from it, and are at
-                    #   full from 40 km/h at 1, so 0.3 spreads them over a kart's speeds
+speed_gain 0.3      # the speed sent; SimRacingStudio's wind fans run from it, and are at
+                    #   full from 40 km/h unscaled, so 0.3 spreads them over a kart's speeds
 surge_gain 1        # forward acceleration
-sway_gain 1         # sideways acceleration; it also sets which wind fan blows harder in a
-                    #   turn: -1 makes it the side Assetto Corsa's wind does
+sway_gain -1        # sideways acceleration; it also sets which wind fan blows harder in a
+                    #   turn: -1 is the side Assetto Corsa's wind uses
 heave_gain 1        # acceleration along the kart's up
+slide_gain 1        # sideways slide speed in a power slide or a crash; SimRacingStudio
+                    #   turns the rig's yaw from it, from 6 m/s, harder the more it is
 fade_s 1            # seconds to ease in and out of rest
 max_angle 25        # the most pitch, roll or yaw sent, in degrees
 angle_rate 120      #   and how fast pitch and roll may change, in degrees a second

@@ -60,9 +60,12 @@ struct KartPose {
 };
 constexpr uint32_t kStatusDrift = 0x3;          // a power slide (KartCtrl::GetDriftCnt)
 constexpr uint32_t kStatusAirborne = 0x40;
+constexpr uint32_t kStatusBoost = 0x8000;       // any boost: a mushroom, a dash pad, the rocket start
 constexpr uint32_t kStatusSpin = 0x80000;       // KartCrash::MakeSpin
 constexpr uint32_t kStatusCrash = 0x100000;     // any crash: a spin, a shell, a bomb
 constexpr uint32_t kStatusHalfSpin = 0x1000000; // KartCrash::MakeHalfSpin
+constexpr uint32_t kStatusTumble = 0x200000;    // a crash that throws the kart end over end
+constexpr uint32_t kStatusThrown = 0x80000000;  // seen with a crash in the air: the kart thrown
 bool kart_pose(KartPose* out);
 
 // A race the player drives on one screen, from the countdown to the finish, and not

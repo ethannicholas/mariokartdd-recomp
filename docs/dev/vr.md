@@ -195,8 +195,14 @@ From the decompilation, and seen in a replayed session: `mCarStatus` & 3 is a po
 (`KartCtrl::GetDriftCnt`), 0x40 airborne, 0x100000 any crash, with 0x80000 a spin
 (`KartCrash::MakeSpin`: 0x180000 seen, the kart turning through 708 degrees in about 80
 frames), 0x200000 a tumble (0x300000 seen, the kart pitching through 70 degrees and more), and
-0x1000000 a half spin. 0x8000, 0x20000 and 0x4000 were seen at full speed and are not
-known. Ground attributes seen on Luigi Circuit and the session's other course: 01 the road
+0x1000000 a half spin. 0x8000, 0x20000 and 0x4000 were seen at full speed and taken for unknown; a replayed
+Grand Prix (2026-12-17) showed them to be boosts. 0x8000 is set through every one, each
+starting with the speed jumping 15-20 km/h (131 to 151); 0x20000 with it is a mushroom or a
+dash pad (11 in the Grand Prix), 0x10000 the rocket start (17 to 126 km/h), 0x4000 another
+boost not yet told apart. Through all of them the body's pitch stayed within 6 degrees: the
+kart rearing up is the drawn model's. 0x80000000 came with a crash in the air, the kart
+thrown: the body pitched 0-8 degrees. In the two half spins (0x1100000) the slip angle swung
+from -86 to +89 degrees, while pitch and roll moved under 12. Ground attributes seen on Luigi Circuit and the session's other course: 01 the road
 (materials 00, 02, and 03, a rumble), 03 with material 07 the grass (the kart slowed to 85-99
 km/h), 08 with no material at full speed, and 11 with material 1C driven at 95 km/h for 25
 seconds -- the decompilation's water, but not here.

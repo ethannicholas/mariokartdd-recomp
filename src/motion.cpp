@@ -18,9 +18,21 @@
 // Gravity is the world's -y, so pitch is the nose against the horizontal and roll the right
 // side against it. A kart game's slopes are gentle, so pitch is doubled (`pitch_gain` 2): on
 // a steep climb a rider felt the platform shift only a couple of degrees. Roll is not: the
-// banked turns are steep already (30-38 degrees through Luigi Circuit's, for five seconds). In
-// a crash the kart tumbles through 70 degrees and more; pitch and roll fade out for it and the
-// yaw's thrash (below) stands for it instead.
+// banked turns are steep already (30-38 degrees through Luigi Circuit's, for five seconds).
+// Pitch and roll pass through a crash as they are, as a racing game's do: they used to fade
+// out for one, to spare the rider a tumble, and a rider asked for the motion back.
+//
+// A boost (kStatusBoost: a mushroom, a dash pad, the rocket start) rears the drawn kart up for
+// as long as it lasts, but not the body: in a replayed Grand Prix its pitch stayed within 6
+// degrees, and the rig felt only the surge while the speed climbed, a fraction of a second.
+// So a boost adds `boost_pitch` (8) degrees nose up, eased in over a tenth of a second and out
+// over `boost_fade_s` (0.3).
+//
+// A crash that throws the kart (kStatusTumble or kStatusThrown) tumbles the drawn model, not
+// the body, which pitched 0-8 degrees through one. So a toss is made up, as a rider asked: a
+// tumble of `tumble_pitch` (25) degrees in pitch and `tumble_roll` (15) in roll, swinging at
+// `tumble_hz` (1.2) a second, eased in over a tenth of a second and out over half of one when
+// the kart lands. No platform could follow the real thing.
 //
 // Yaw is not the heading, which a platform cannot follow round a course: it is the slip
 // angle, the kart's facing against its direction of travel, positive with the nose to the
@@ -30,8 +42,14 @@
 // for exactly this. Before it, the yaw was the slip angle only in a power slide, scaled down
 // to 15 degrees at most, and a made-up thrash in a crash.
 //
-// The sideways velocity (Motion::sway_velocity) is sent only in a slide or a crash, for a
-// profile that takes traction loss from it.
+// What the packet's yaw carries is the heading (Motion::heading), for a rig that turns all the
+// way round; the slip angle goes only to the module's listeners. SimRacingStudio's default
+// profile leaves its yaw effect off and turns the rig from the sideways velocity instead.
+//
+// The sideways velocity (Motion::sway_velocity) is sent only in a power slide or a crash: on
+// the road it is 3.4 m/s median and 7.6 at the 90th percentile, and SimRacingStudio's traction
+// loss swings the rig from 6, so a corner would yaw it. In a power slide it is about 33 m/s, in a
+// half spin it swings 30 each way.
 //
 // The road texture is the kart's own suspension (Motion::suspension): each wheel's extension
 // along its arm (KartSus+0xB8) is 40 units in the air, about 36 at rest and near 0 on a hard
@@ -75,13 +93,16 @@ struct Track {
 Track g_track;
 
 // The platform's yaw (see the top of the file).
-// A slide and a crash: for the sideways velocity, and a crash's tumble fades pitch and roll.
+// A slide and a crash: for the sideways velocity.
 struct Yaw {
     float drift_w = 0.0f;   // how much of the slide is in it, 0 to 1, eased
     float spin_w = 0.0f;    // the same for a spin or a crash
 };
 Yaw g_yaw;
 float g_rev = 0.0f;   // the engine, 0 idle to 1 flat out, eased
+float g_boost = 0.0f; // how far into a boost's lean, 0 to 1, eased
+float g_tumble = 0.0f;       // how far into a toss's tumble, 0 to 1, eased
+float g_tumble_phase = 0.0f; // the tumble's swing, in turns
 
 float dot(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
@@ -105,6 +126,12 @@ void motion_frame(bool live) {
         // A kart's wheels are about 100 units apart front to back and 150 side to side.
         telemetry::set_default("wheelbase_m", 1.0f);
         telemetry::set_default("track_m", 1.5f);
+        // SimRacingStudio's wind: its fans are at full from 40 km/h, which a kart passes at the
+        // start, so the speed is scaled into its range; and its fans take the sideways
+        // acceleration the other way round from ours, blowing from the side away from the turn
+        // until it was inverted. Both tuned on a rig against Assetto Corsa's wind.
+        telemetry::set_default("speed_gain", 0.3f);
+        telemetry::set_default("sway_gain", -1.0f);
         return true;
     }();
     (void)defaults;
@@ -116,6 +143,8 @@ void motion_frame(bool live) {
         t.known = 0;
         g_yaw = Yaw();
         g_rev = 0.0f;
+        g_boost = 0.0f;
+        g_tumble = g_tumble_phase = 0.0f;
         telemetry::publish(m);
         return;
     }
@@ -175,12 +204,30 @@ void motion_frame(bool live) {
     const float standstill = fmaxf(0.0f, 1.0f - kmh / 20.0f);
     g_rev += (by_speed + standstill * fmaxf(0.0f, revs - by_speed) - g_rev) * rate(0.1f);
 
-    const float upright = 1.0f - y.spin_w;
+    static const float boost_pitch = telemetry::get("boost_pitch", 8.0f);
+    static const float boost_fade = telemetry::get("boost_fade_s", 0.3f);
+    const bool boosting = (p.status & kStatusBoost) != 0;
+    g_boost += ((boosting ? 1.0f : 0.0f) - g_boost) * rate(boosting ? 0.1f : boost_fade);
+
+    static const float tumble_pitch = telemetry::get("tumble_pitch", 25.0f);
+    static const float tumble_roll = telemetry::get("tumble_roll", 15.0f);
+    static const float tumble_hz = telemetry::get("tumble_hz", 1.2f);
+    const bool thrown = (p.status & kStatusCrash) && (p.status & (kStatusTumble | kStatusThrown));
+    g_tumble += ((thrown ? 1.0f : 0.0f) - g_tumble) * rate(thrown ? 0.1f : 0.5f);
+    if (g_tumble > 0.001f) g_tumble_phase = fmodf(g_tumble_phase + tumble_hz * kDt, 1.0f);
+    else g_tumble_phase = 0.0f;
+    const float swing = 6.2831853f * g_tumble_phase;
+    // Nose up first, as a kart flung forward over a shell rears; the roll a quarter turn behind.
+    const float tumble_p = tumble_pitch * g_tumble * sinf(swing);
+    const float tumble_r = tumble_roll * g_tumble * sinf(swing - 1.5707963f);
+
     m.active = true;
     m.speed_kmh = kmh;
-    m.pitch = asinf(clamp1(fwd[1])) * kDeg * upright;      // nose up is positive
-    m.roll = -asinf(clamp1(right[1])) * kDeg * upright;    // right side down is positive
+    m.pitch = asinf(clamp1(fwd[1])) * kDeg + boost_pitch * g_boost + tumble_p;   // nose up is positive
+    m.roll = -asinf(clamp1(right[1])) * kDeg + tumble_r;                         // right side down is positive
     m.yaw = slip * slip_w;
+    m.has_heading = true;
+    m.heading = atan2f(-fwd[0], fwd[2]) * kDeg;   // turning right raises it
     m.surge = dot(t.acc, fwd) * accel_scale;
     m.sway = dot(t.acc, right) * accel_scale;
     m.heave = dot(t.acc, up) * accel_scale;
